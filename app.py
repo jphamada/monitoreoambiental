@@ -308,13 +308,22 @@ def filter_dataframe(
             work[col] = ""
 
     # Filtro de keywords
+    # Usamos list comprehension directa en lugar de apply() para evitar que pandas
+    # intente expandir las listas retornadas como columnas múltiples.
     kws_lower = [k.lower() for k in keywords]
 
-    def match_row(row) -> list[str]:
-        haystack = " ".join(row[c] for c in text_cols).lower()
-        return [kw for kw in kws_lower if kw in haystack]
+    haystacks = (
+        work["titulo_resumido"].fillna("")
+        + " "
+        + work["titulo_sumario"].fillna("")
+        + " "
+        + work["texto_resumido"].fillna("")
+    ).str.lower().tolist()
 
-    work["palabras_encontradas"] = work.apply(match_row, axis=1)
+    matches_list = [[kw for kw in kws_lower if kw in h] for h in haystacks]
+
+    # Asignar como Series de objeto explícita para que pandas no la expanda
+    work["palabras_encontradas"] = pd.Series(matches_list, index=work.index, dtype=object)
     work = work[work["palabras_encontradas"].map(len) > 0].copy()
 
     # Formatear fecha para visualización
